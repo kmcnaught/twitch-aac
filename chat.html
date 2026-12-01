@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>StreamAAC · Chat</title>
-<link rel="stylesheet" href="styles.css?v=touch-composer-first">
+<link rel="stylesheet" href="styles.css?v=ipad-viewport-pan">
 <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
 <script src="chat-core.js?v=voice-source-1" defer></script>
 <script src="phrases-data.js"></script>
@@ -116,24 +116,32 @@
 </div>
 
 <script>
-if (window.matchMedia('(any-pointer: coarse)').matches) {
+const chatView = document.getElementById('fs-view');
+const customInput = document.getElementById('fs-custom-input');
+const touchChat = window.matchMedia('(any-pointer: coarse)').matches ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (touchChat) {
   // Leave the composer first even when the keyboard changes the viewport orientation.
-  document.getElementById('fs-view').prepend(document.getElementById('fs-custom-bar'));
+  chatView.prepend(document.getElementById('fs-custom-bar'));
 }
 
 const chatViewport = window.visualViewport;
 if (chatViewport) {
-  const chatView = document.getElementById('fs-view');
   function fitChatViewport() {
     // The iPad keyboard can shrink and pan the visible area without resizing the fixed view.
     const viewportReduced = chatViewport.scale === 1 &&
       chatViewport.height < document.documentElement.clientHeight;
     chatView.classList.toggle('viewport-reduced', viewportReduced);
-    chatView.style.top = viewportReduced ? `${chatViewport.offsetTop}px` : '';
-    chatView.style.height = viewportReduced ? `${chatViewport.height}px` : '';
+    const followViewport = viewportReduced ||
+      (chatViewport.scale === 1 && touchChat && document.activeElement === customInput);
+    chatView.style.top = followViewport ? `${chatViewport.offsetTop}px` : '';
+    chatView.style.height = followViewport ? `${chatViewport.height}px` : '';
   }
   chatViewport.addEventListener('resize', fitChatViewport);
   chatViewport.addEventListener('scroll', fitChatViewport);
+  window.addEventListener('resize', fitChatViewport);
+  customInput.addEventListener('focus', fitChatViewport);
+  customInput.addEventListener('blur', () => requestAnimationFrame(fitChatViewport));
   fitChatViewport();
 }
 
