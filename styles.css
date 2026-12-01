@@ -238,6 +238,7 @@
     display: flex; align-items: center; gap: 14px;
     padding: 14px 22px; border-bottom: 1px solid var(--border); flex-shrink: 0;
   }
+  #fs-view.viewport-reduced #fs-topbar { max-height: 45%; overflow-y: auto; }
 
   #fs-status-dot {
     width: 11px; height: 11px; border-radius: 50%; background: var(--muted); flex-shrink: 0;
