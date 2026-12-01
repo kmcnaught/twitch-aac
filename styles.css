@@ -294,6 +294,24 @@
   #fs-custom-input:focus { border-color: var(--accent); }
   #fs-custom-input::placeholder { color: var(--muted); }
 
+  @media (any-pointer: coarse) {
+    /* Touch keyboards can cover the bottom of the page without reporting a resize. */
+    #fs-custom-bar {
+      order: -1;
+      border-top: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    #fs-custom-bar.speaking { border-bottom-color: var(--accent2); }
+  }
+
+  @media (any-pointer: coarse) and (orientation: landscape) {
+    #fs-view #fs-topbar {
+      max-height: 58px;
+      padding-block: 8px;
+      overflow-y: auto;
+    }
+  }
+
   #fs-magic-btn, #fs-custom-speak-btn {
     width: 44px; height: 44px; border-radius: 10px; border: none;
     display: flex; align-items: center; justify-content: center;
