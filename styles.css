@@ -296,20 +296,11 @@
 
   @media (any-pointer: coarse) {
     /* Touch keyboards can cover the bottom of the page without reporting a resize. */
-    #fs-custom-bar {
-      order: -1;
+    #fs-view > #fs-custom-bar {
       border-top: 0;
       border-bottom: 1px solid var(--border);
     }
-    #fs-custom-bar.speaking { border-bottom-color: var(--accent2); }
-  }
-
-  @media (any-pointer: coarse) and (orientation: landscape) {
-    #fs-view #fs-topbar {
-      max-height: 58px;
-      padding-block: 8px;
-      overflow-y: auto;
-    }
+    #fs-view > #fs-custom-bar.speaking { border-bottom-color: var(--accent2); }
   }
 
   #fs-magic-btn, #fs-custom-speak-btn {

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>StreamAAC · Chat</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=touch-composer-first">
 <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
 <script src="chat-core.js?v=voice-source-1" defer></script>
 <script src="phrases-data.js"></script>
@@ -116,6 +116,11 @@
 </div>
 
 <script>
+if (window.matchMedia('(any-pointer: coarse)').matches) {
+  // Leave the composer first even when the keyboard changes the viewport orientation.
+  document.getElementById('fs-view').prepend(document.getElementById('fs-custom-bar'));
+}
+
 const chatViewport = window.visualViewport;
 if (chatViewport) {
   const chatView = document.getElementById('fs-view');
