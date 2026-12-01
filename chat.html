@@ -116,6 +116,22 @@
 </div>
 
 <script>
+const chatViewport = window.visualViewport;
+if (chatViewport) {
+  const chatView = document.getElementById('fs-view');
+  function fitChatViewport() {
+    // The iPad keyboard can shrink and pan the visible area without resizing the fixed view.
+    const viewportReduced = chatViewport.scale === 1 &&
+      chatViewport.height < document.documentElement.clientHeight;
+    chatView.classList.toggle('viewport-reduced', viewportReduced);
+    chatView.style.top = viewportReduced ? `${chatViewport.offsetTop}px` : '';
+    chatView.style.height = viewportReduced ? `${chatViewport.height}px` : '';
+  }
+  chatViewport.addEventListener('resize', fitChatViewport);
+  chatViewport.addEventListener('scroll', fitChatViewport);
+  fitChatViewport();
+}
+
 let quietMode = false;
 let suggestionRequest = 0;
 let chatModeContent = null;
