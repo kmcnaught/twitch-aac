@@ -163,6 +163,35 @@ test('generation mode and invalid modes retain ElevenLabs speed with normal play
   }
 });
 
+test('generation plays the ElevenLabs audio at normal rate when Web Audio never resumes', async () => {
+  const app = setup({ el_speed: '0.7' });
+  let resumeCalls = 0;
+  app.context.AudioContext = class {
+    state = 'suspended';
+    resume() {
+      resumeCalls++;
+      return new Promise(() => {});
+    }
+  };
+  await app.context.speakElevenLabs('Test phrase', 'test-key', 'test-voice', null);
+  assert.equal(resumeCalls, 1);
+  assert.equal(app.request().body.voice_settings.speed, 0.7);
+  assert.equal(app.audio().playbackRate, 1);
+});
+
+test('generation uses the audio player if Web Audio is interrupted during decoding', async () => {
+  const app = setup();
+  app.context.AudioContext = class {
+    state = 'running';
+    async decodeAudioData() {
+      this.state = 'interrupted';
+      return {};
+    }
+  };
+  await app.context.speakElevenLabs('Test phrase', 'test-key', 'test-voice', null);
+  assert.equal(app.audio().playbackRate, 1);
+});
+
 test('switching speed methods preserves the saved speed and supports switching back', async () => {
   const app = setup({ el_speed_mode: 'playback', el_speed: '0.7' });
   app.context.document.getElementById('el-speed-mode-select').value = 'generation';
