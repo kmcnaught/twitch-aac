@@ -32,6 +32,7 @@ const VLENGTH = {
 let speakingCard = null;
 let elAudio = null;
 let elAudioCtx = null;
+let obsSpeech = null;
 let elSpeakToken = 0;  // incremented on each call to cancel in-flight requests
 
 // ── HELPERS ──
@@ -129,7 +130,7 @@ function getElVoiceSetting(setting) {
     : EL_VOICE_DEFAULTS[setting];
 }
 
-async function playElAudioAtSpeed(arrayBuffer, speed, card, token, onError, contentType) {
+async function playElAudioAtSpeed(arrayBuffer, speed, token, onError, contentType, onComplete) {
   const url = URL.createObjectURL(new Blob([arrayBuffer], { type: contentType }));
   let audio, released = false, started = false;
   const playback = { pause: release };
@@ -149,13 +150,10 @@ async function playElAudioAtSpeed(arrayBuffer, speed, card, token, onError, cont
     audio = new Audio(url);
     audio.playbackRate = speed;
     audio.preservesPitch = true;
-    audio.onended = () => { release(); if (token === elSpeakToken) clearSpeak(card, true); };
+    audio.onended = () => { release(); if (token === elSpeakToken) onComplete(); };
     audio.onerror = () => {
       release();
-      if (started && token === elSpeakToken) {
-        clearSpeak(card);
-        if (onError) onError('Audio playback failed');
-      }
+      if (started && token === elSpeakToken) onError('Audio playback failed');
     };
     elAudio = playback;
     await audio.play();
@@ -206,13 +204,28 @@ function speakBrowser(text, card, onError) {
 }
 
 async function speakElevenLabs(text, key, voiceId, card, onError) {
+  obsSpeech?.close();
   if (elAudio) { elAudio.pause(); elAudio = null; }
   const token = ++elSpeakToken;
   const speed = getElSpeed();
   const playbackSpeed = getElSpeedMode() === 'playback';
+  const obsMode = localStorage.getItem('obs_audio_mode');
+  const sendToObs = obsMode === 'obs' || obsMode === 'both';
+  let remoteResult;
+  function fail(message) {
+    obsSpeech?.close();
+    clearSpeak(card);
+    if (onError) onError(message);
+  }
+  async function complete() {
+    const error = remoteResult && await remoteResult;
+    if (token !== elSpeakToken) return;
+    if (error) fail(error.message);
+    else clearSpeak(card, true);
+  }
   try {
     let audioContext;
-    if (!playbackSpeed) {
+    if (!playbackSpeed && obsMode !== 'obs') {
       try {
         // Start Web Audio while the user gesture is active. Some browsers leave resume pending.
         if (!elAudioCtx || elAudioCtx.state === 'closed') elAudioCtx = new AudioContext();
@@ -240,9 +253,18 @@ async function speakElevenLabs(text, key, voiceId, card, onError) {
     if (!r.ok) throw new Error(r.status === 401 ? 'ElevenLabs rejected the API key. Check your key and its permissions in Settings, or select browser voice.' : `ElevenLabs speech failed (${r.status}). Check your account and voice settings.`);
     const arrayBuffer = await r.arrayBuffer();
     if (token !== elSpeakToken) return;
+    if (sendToObs) {
+      const remote = playObsSpeech(arrayBuffer, playbackSpeed ? speed : 1);
+      if (obsMode === 'obs') {
+        await remote;
+        if (token === elSpeakToken) clearSpeak(card, true);
+        return;
+      }
+      remoteResult = remote.then(() => null, error => error);
+    }
     const contentType = r.headers.get('Content-Type') || 'audio/mpeg';
     if (audioContext?.state !== 'running') {
-      await playElAudioAtSpeed(arrayBuffer, playbackSpeed ? speed : 1, card, token, onError, contentType);
+      await playElAudioAtSpeed(arrayBuffer, playbackSpeed ? speed : 1, token, fail, contentType, complete);
       return;
     }
     let audioBuffer;
@@ -253,28 +275,57 @@ async function speakElevenLabs(text, key, voiceId, card, onError) {
     }
     if (token !== elSpeakToken) return;  // superseded while decoding
     if (audioContext.state !== 'running') {
-      await playElAudioAtSpeed(arrayBuffer, 1, card, token, onError, contentType);
+      await playElAudioAtSpeed(arrayBuffer, 1, token, fail, contentType, complete);
       return;
     }
     const source = audioContext.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(audioContext.destination);
     source.start();
-    source.onended = () => { if (token === elSpeakToken) { elAudio = null; clearSpeak(card, true); } };
+    source.onended = () => { if (token === elSpeakToken) { elAudio = null; complete(); } };
     elAudio = { pause: () => { try { source.stop(); } catch(_) {} } };  // shim for stopSpeak()
   } catch(e) {
     if (token !== elSpeakToken) return;  // superseded; don't surface stale error
-    clearSpeak(card);
     console.error('ElevenLabs error:', e);
-    if (onError) onError(e.message);
+    fail(e.message);
   }
 }
 
 function stopSpeak() {
   ++elSpeakToken;
+  obsSpeech?.close();
   window.speechSynthesis.cancel();
   if (elAudio) { elAudio.pause(); elAudio = null; }
   if (speakingCard) clearSpeak(speakingCard);
+}
+
+function playObsSpeech(audio, rate) {
+  return new Promise((resolve, reject) => {
+    const relay = localStorage.getItem('obs_audio_relay') || '';
+    const pairing = localStorage.getItem('obs_audio_pairing') || '';
+    if (!relay || !/^[a-f0-9]{64}$/.test(pairing)) {
+      reject(new Error('Pair OBS in Settings before sending speech.'));
+      return;
+    }
+    const endpoint = new URL('/speech', normalizeProxyUrl(relay));
+    endpoint.protocol = 'wss:';
+    endpoint.searchParams.set('pair', pairing);
+    const socket = new WebSocket(endpoint);
+    obsSpeech = socket;
+    const timer = setTimeout(() => finish('OBS playback timed out.'), 120000);
+    function finish(error) {
+      clearTimeout(timer);
+      socket.onclose = socket.onerror = socket.onmessage = socket.onopen = null;
+      if (obsSpeech === socket) obsSpeech = null;
+      socket.close();
+      if (error) reject(new Error(error));
+      else resolve();
+    }
+    const id = crypto.getRandomValues(new Uint8Array(16));
+    socket.onopen = () => socket.send(new Blob([id, Uint8Array.of(Math.round(rate * 100)), audio]));
+    socket.onmessage = event => finish(event.data === 'played' ? '' : 'OBS could not play the speech. Check the Browser Source.');
+    socket.onclose = socket.onerror = () => finish('OBS is disconnected. Check the paired Browser Source.');
+  });
 }
 
 function clearSpeak(card, completed = false) {

@@ -192,6 +192,37 @@ test('generation uses the audio player if Web Audio is interrupted during decodi
   assert.equal(app.audio().playbackRate, 1);
 });
 
+test('OBS-only speech sends the generated audio and waits for OBS playback', async () => {
+  const app = setup({
+    el_speed: '0.7', el_speed_mode: 'playback', obs_audio_mode: 'obs',
+    obs_audio_relay: 'https://relay.example', obs_audio_pairing: 'a'.repeat(64)
+  });
+  let connect;
+  const socketReady = new Promise(resolve => { connect = resolve; });
+  app.context.URL = URL;
+  app.context.crypto = require('node:crypto').webcrypto;
+  app.context.setTimeout = setTimeout;
+  app.context.clearTimeout = clearTimeout;
+  app.context.WebSocket = class {
+    constructor(url) { this.url = url; connect(this); }
+    send(blob) { this.blob = blob; }
+    close() { this.closed = true; }
+  };
+  let completed;
+  const card = { classList: { remove() {} }, onSpeechComplete: value => { completed = value; } };
+  const pending = app.context.speakElevenLabs('Test phrase', 'test-key', 'test-voice', card);
+  const socket = await socketReady;
+  socket.onopen();
+  assert.equal(socket.url.origin, 'wss://relay.example');
+  assert.equal(new Uint8Array(await socket.blob.arrayBuffer())[16], 70);
+  assert.equal(completed, undefined);
+  assert.equal(app.audio(), undefined);
+  socket.onmessage({ data: 'played' });
+  await pending;
+  assert.equal(completed, true);
+  assert.equal(socket.closed, true);
+});
+
 test('switching speed methods preserves the saved speed and supports switching back', async () => {
   const app = setup({ el_speed_mode: 'playback', el_speed: '0.7' });
   app.context.document.getElementById('el-speed-mode-select').value = 'generation';

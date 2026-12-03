@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>StreamAAC · OBS audio</title>
+  <link rel="stylesheet" href="styles.css?v=proxy-auth-1">
+  <script src="obs-audio.js?v=1" defer></script>
+</head>
+<body class="profiles-page">
+  <main class="profiles-main">
+    <section class="profile-settings" id="obs-setup" hidden>
+      <a href="settings.html">Back to Settings</a>
+      <h1>OBS audio</h1>
+      <p>Send ElevenLabs speech from this device to OBS. Choose ElevenLabs in Voice settings first.</p>
+      <form id="obs-form">
+        <p><label for="relay">OBS relay HTTPS address</label><br><input id="relay" type="url" placeholder="https://your-relay.workers.dev"></p>
+        <p><label for="output">ElevenLabs audio output</label><br><select id="output">
+          <option value="local">This device</option>
+          <option value="obs">OBS</option>
+          <option value="both">This device and OBS</option>
+        </select></p>
+        <button class="hbtn" type="submit">Save</button>
+        <button class="hbtn" type="button" id="reset-pair" hidden>Replace pairing</button>
+      </form>
+      <div id="pairing" hidden>
+        <p>Copy this private URL to a Browser Source in OBS. Enable <strong>Control audio via OBS</strong> and keep the source loaded when switching scenes.</p>
+        <label for="source-url">OBS Browser Source URL</label><br>
+        <input id="source-url" type="text" readonly>
+        <button class="hbtn" type="button" id="copy-url">Copy URL</button>
+      </div>
+      <p id="obs-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
