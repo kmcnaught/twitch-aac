@@ -6,7 +6,7 @@
 <title>StreamAAC · Settings</title>
 <link rel="stylesheet" href="styles.css?v=proxy-auth-1">
 <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
-<script src="chat-core.js?v=elevenlabs-audio-recovery-1" defer></script>
+<script src="chat-core.js?v=obs-audio-1" defer></script>
 <script src="bot-patterns.js" defer></script>
 <script src="build-info.js" defer></script>
 </head>
@@ -34,6 +34,7 @@
       </nav>
       <section class="profile-settings" id="voice-settings" aria-labelledby="voice-heading">
         <h2 id="voice-heading">Voice settings</h2>
+        <p><a class="hbtn" href="obs-audio.html">Set up OBS audio</a></p>
         <p>Voice changes are saved automatically in this browser. Export a backup to restore them on another browser or site address.</p>
         <div class="profile-toolbar">
           <button class="hbtn" type="button" onclick="exportVoiceSettings()">Export voice settings</button>

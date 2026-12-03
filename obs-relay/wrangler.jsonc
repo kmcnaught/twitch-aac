@@ -1,0 +1,11 @@
+{
+  "name": "streamaac-obs-relay",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-13",
+  "vars": { "ALLOWED_ORIGINS": "" },
+  "durable_objects": {
+    "bindings": [{ "name": "PAIRS", "class_name": "SpeechPair" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpeechPair"] }],
+  "observability": { "enabled": false }
+}
