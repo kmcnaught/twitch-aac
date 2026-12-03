@@ -211,10 +211,16 @@ async function speakElevenLabs(text, key, voiceId, card, onError) {
   const speed = getElSpeed();
   const playbackSpeed = getElSpeedMode() === 'playback';
   try {
+    let audioContext;
     if (!playbackSpeed) {
-      // Warm up Web Audio during the fetch to avoid Firefox cutting off speech.
-      if (!elAudioCtx || elAudioCtx.state === 'closed') elAudioCtx = new AudioContext();
-      if (elAudioCtx.state === 'suspended') await elAudioCtx.resume();
+      try {
+        // Start Web Audio while the user gesture is active. Some browsers leave resume pending.
+        if (!elAudioCtx || elAudioCtx.state === 'closed') elAudioCtx = new AudioContext();
+        audioContext = elAudioCtx;
+        if (audioContext.state !== 'running') audioContext.resume().catch(() => {});
+      } catch {
+        audioContext = null;
+      }
     }
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
       method: 'POST',
@@ -234,20 +240,25 @@ async function speakElevenLabs(text, key, voiceId, card, onError) {
     if (!r.ok) throw new Error(r.status === 401 ? 'ElevenLabs rejected the API key. Check your key and its permissions in Settings, or select browser voice.' : `ElevenLabs speech failed (${r.status}). Check your account and voice settings.`);
     const arrayBuffer = await r.arrayBuffer();
     if (token !== elSpeakToken) return;
-    if (playbackSpeed) {
-      await playElAudioAtSpeed(arrayBuffer, speed, card, token, onError, r.headers.get('Content-Type') || 'audio/mpeg');
+    const contentType = r.headers.get('Content-Type') || 'audio/mpeg';
+    if (audioContext?.state !== 'running') {
+      await playElAudioAtSpeed(arrayBuffer, playbackSpeed ? speed : 1, card, token, onError, contentType);
       return;
     }
     let audioBuffer;
     try {
-      audioBuffer = await elAudioCtx.decodeAudioData(arrayBuffer);
+      audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
     } catch(decodeErr) {
       throw new Error(`Audio decode failed: ${decodeErr.message || decodeErr}`);
     }
     if (token !== elSpeakToken) return;  // superseded while decoding
-    const source = elAudioCtx.createBufferSource();
+    if (audioContext.state !== 'running') {
+      await playElAudioAtSpeed(arrayBuffer, 1, card, token, onError, contentType);
+      return;
+    }
+    const source = audioContext.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(elAudioCtx.destination);
+    source.connect(audioContext.destination);
     source.start();
     source.onended = () => { if (token === elSpeakToken) { elAudio = null; clearSpeak(card, true); } };
     elAudio = { pause: () => { try { source.stop(); } catch(_) {} } };  // shim for stopSpeak()
